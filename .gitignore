@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Working docs (local, not versioned)
+tmp/
+/todo.md
+
+# Claude Code local machinery
+.claude/
+
+# OS / editor
+.DS_Store
+.idea/
+*.log
