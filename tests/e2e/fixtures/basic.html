@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>selectpicker — basic fixture</title>
+  </head>
+  <body>
+    <main>
+      <label for="fruit">Fruit</label>
+      <select id="fruit" class="selectpicker">
+        <option value="apple">Apple</option>
+        <option value="banana">Banana</option>
+        <option value="cherry">Cherry</option>
+      </select>
+    </main>
+    <script type="module">
+      import { autoInit } from '/src/index.ts';
+      // Signal readiness to the e2e runner.
+      window.__selectpicker_ready = autoInit().length;
+    </script>
+  </body>
+</html>
