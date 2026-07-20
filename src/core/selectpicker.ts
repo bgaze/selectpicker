@@ -20,6 +20,7 @@ import {
 } from './render';
 import { TypeAheadBuffer, matchTypeAhead, moveActive, navigablePositions } from './keyboard';
 import { filterModel, hasResults } from './search';
+import { buildPositionTable, computeWindow, isVirtual } from './view';
 import {
   deselectAll,
   getSelectedItems,
@@ -69,6 +70,10 @@ export class Selectpicker {
   /** Active (highlighted) position within `viewItems`, or -1 for none. */
   private activePos = -1;
   private typeAhead = new TypeAheadBuffer();
+
+  // Virtual scroll
+  private itemSizes: { option: number; group: number; divider: number } | null = null;
+  private scrollRaf: number | null = null;
 
   private clearBtn: HTMLElement | null = null;
   private notifyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -191,6 +196,7 @@ export class Selectpicker {
       // the menu (open) — the menu moves to <body> in sheet mode, its listener with it.
       on(this.toggleBtn, 'keydown', (event) => this.onKeyDown(event as KeyboardEvent)),
       on(this.menu, 'keydown', (event) => this.onKeyDown(event as KeyboardEvent)),
+      on(this.inner, 'scroll', () => this.onScroll()),
     );
   }
 
@@ -314,6 +320,11 @@ export class Selectpicker {
   }
 
   private onOpened(): void {
+    // The menu is now laid out: measure rows and window the list if virtual.
+    if (this.isVirtualView && !this.itemSizes) {
+      this.measureSizes();
+      if (this.itemSizes) this.renderList();
+    }
     if (this.searchInput) this.searchInput.focus();
     else this.menu.focus();
     emit(this.element, EVENTS.shown);
@@ -535,6 +546,7 @@ export class Selectpicker {
   private onSearchInput(): void {
     this.query = this.searchInput?.value ?? '';
     this.viewItems = filterModel(this.model, this.query, this.opts);
+    this.inner.scrollTop = 0;
     this.renderList();
     this.engine.update();
   }
@@ -653,6 +665,7 @@ export class Selectpicker {
     if (this.destroyed) return;
     this.destroyed = true;
     if (this.notifyTimer) clearTimeout(this.notifyTimer);
+    if (this.scrollRaf != null) cancelAnimationFrame(this.scrollRaf);
     this.engine.destroy();
     for (const dispose of this.disposers) dispose();
     this.disposers = [];
@@ -680,22 +693,96 @@ export class Selectpicker {
     }
   }
 
+  /** Whether the current view should be windowed (large list or a `source`). */
+  private get isVirtualView(): boolean {
+    return this.opts.source != null || isVirtual(this.viewItems.length, this.opts.virtualScroll);
+  }
+
   private renderList(): void {
     this.liByIndex.clear();
     this.activePos = -1;
     (this.searchInput ?? this.menu)?.removeAttribute('aria-activedescendant');
     empty(this.list);
+    this.list.style.removeProperty('padding-top');
+    this.list.style.removeProperty('padding-bottom');
 
     if (this.query && !hasResults(this.viewItems)) {
       this.list.appendChild(renderNoResults(this.query, this.opts));
       return;
     }
 
+    if (this.isVirtualView && this.itemSizes) {
+      this.renderWindow();
+      return;
+    }
+
+    // Full render (non-virtual, or virtual before item sizes are measured).
     for (const item of this.viewItems) {
       const li = this.buildItemElement(item);
       if (item.type === 'option') this.liByIndex.set(item.index, li);
       this.list.appendChild(li);
     }
+  }
+
+  /** Render only the visible window of items, with spacer padding on the list. */
+  private renderWindow(): void {
+    const sizes = this.itemSizes!;
+    const heights = this.viewItems.map((item) =>
+      item.type === 'option'
+        ? sizes.option
+        : item.type === 'optgroup-label'
+          ? sizes.group
+          : sizes.divider,
+    );
+    const table = buildPositionTable(heights);
+    const win = computeWindow({
+      count: this.viewItems.length,
+      table,
+      scrollTop: this.inner.scrollTop,
+      chunkSize: this.opts.chunkSize,
+    });
+
+    this.liByIndex.clear();
+    empty(this.list);
+    this.list.style.paddingTop = `${win.padTop}px`;
+    this.list.style.paddingBottom = `${win.padBottom}px`;
+
+    for (let i = win.start; i < win.end; i += 1) {
+      const item = this.viewItems[i]!;
+      const li = this.buildItemElement(item);
+      if (item.type === 'option') this.liByIndex.set(item.index, li);
+      this.list.appendChild(li);
+    }
+  }
+
+  /** Measure representative row heights once the menu is laid out. */
+  private measureSizes(): void {
+    if (this.itemSizes || this.inner.offsetParent === null) return;
+    const sample = el('ul', { class: CLASS.list });
+    const optionLi = el('li', { class: CLASS.item }, [
+      el('span', { class: CLASS.option, text: 'X' }),
+    ]);
+    const groupLi = el('li', { class: CLASS.group }, [
+      el('span', { class: CLASS.groupLabel, text: 'X' }),
+    ]);
+    const dividerLi = el('li', { class: CLASS.divider });
+    sample.append(optionLi, groupLi, dividerLi);
+    this.inner.appendChild(sample);
+    this.itemSizes = {
+      option: optionLi.offsetHeight || 32,
+      group: groupLi.offsetHeight || 28,
+      divider: dividerLi.offsetHeight || 9,
+    };
+    sample.remove();
+  }
+
+  private onScroll(): void {
+    if (!this.engine.isOpen || !this.isVirtualView || !this.itemSizes) return;
+    if (this.scrollRaf != null) return;
+    this.scrollRaf = requestAnimationFrame(() => {
+      this.scrollRaf = null;
+      this.renderWindow();
+    });
   }
 
   private renderLabelOnly(): void {

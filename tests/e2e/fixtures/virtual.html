@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>selectpicker — virtual scroll fixture</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 40px;
+      }
+      .sp {
+        position: relative;
+        display: inline-block;
+        min-width: 240px;
+      }
+      .sp__native {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+      }
+      .sp__toggle {
+        width: 100%;
+        text-align: left;
+        padding: 6px 10px;
+      }
+      .sp__menu {
+        position: absolute;
+        z-index: 100;
+        min-width: 100%;
+        background: #fff;
+        border: 1px solid #bbb;
+      }
+      .sp__inner {
+        overflow-y: auto;
+        max-height: 300px;
+      }
+      .sp__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .sp__item {
+        padding: 6px 10px;
+        height: 20px;
+        box-sizing: content-box;
+        cursor: pointer;
+      }
+      .sp__item--selected {
+        background: #e6f0ff;
+      }
+    </style>
+  </head>
+  <body>
+    <label for="big">Big list</label>
+    <select id="big"></select>
+
+    <script type="module">
+      import { Selectpicker } from '/src/index.ts';
+      const select = document.getElementById('big');
+      for (let i = 0; i < 1000; i += 1) {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = `Option ${i}`;
+        select.appendChild(opt);
+      }
+      // Default virtualScroll threshold is 600, so this list is windowed.
+      window.picker = new Selectpicker(select);
+    </script>
+  </body>
+</html>
