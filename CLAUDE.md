@@ -7,17 +7,17 @@ Published to **npm** (`@bgaze/selectpicker`) and CDN, under the **MIT** license.
 
 ## Stack
 
-| Item        | Value                                                        |
-|-------------|-------------------------------------------------------------|
-| Language    | TypeScript (vanilla, `strict`) — **no jQuery, no framework** |
-| Build       | Vite (library mode) → ESM + UMD/IIFE + `.d.ts`              |
-| Styling     | Sass — theming driven by SCSS `$sp-*` variables             |
-| Runtime dep | `@floating-ui/dom` (**only** runtime dependency)           |
-| Unit tests  | Vitest + happy-dom                                          |
-| E2E tests   | Playwright (real browsers, incl. mobile viewport for sheet) |
-| Quality     | ESLint (flat config) + Prettier + `tsc --noEmit`           |
+| Item        | Value                                                                        |
+|-------------|------------------------------------------------------------------------------|
+| Language    | TypeScript (vanilla, `strict`) — **no jQuery, no framework**                 |
+| Build       | Vite (library mode) → ESM + UMD/IIFE + `.d.ts`                               |
+| Styling     | Sass — theming driven by SCSS `$sp-*` variables                              |
+| Runtime dep | `@floating-ui/dom` (**only** runtime dependency)                             |
+| Unit tests  | Vitest + happy-dom                                                           |
+| E2E tests   | Playwright (real browsers, incl. mobile viewport for sheet)                  |
+| Quality     | ESLint (flat config) + Prettier + `tsc --noEmit`                             |
 | CI          | GitHub Actions — lint + typecheck + unit + e2e on PR; npm publish on release |
-| Targets     | Evergreen browsers (last 2 versions), ES2020 — no legacy polyfills |
+| Targets     | Evergreen browsers (last 2 versions), ES2020 — no legacy polyfills           |
 
 ## Architecture
 
@@ -26,13 +26,13 @@ an optional **CSS theme**, never a runtime dependency; jQuery is not used at all
 
 Source layout (`src/`):
 
-| Path              | Responsibility                                                        |
-|-------------------|----------------------------------------------------------------------|
-| `index.ts`        | Single entry: exports `Selectpicker` + auto-init on `.selectpicker`   |
-| `core/`           | Headless logic: `types`, `defaults`, `state`, `data`, `render`, `view`, `search`, `keyboard`, `positioning`, `events`, `sanitizer`, `source` |
-| `dom/helpers.ts`  | Micro DOM helpers (replace jQuery utilities)                          |
-| `themes/`         | Sass: `_variables`, `_base`, `standalone` (default), `bootstrap4`, `bootstrap5` |
-| `i18n/`           | Per-locale modules registered via `registerLocale()`                  |
+| Path             | Responsibility                                                                                                                               |
+|------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| `index.ts`       | Single entry: exports `Selectpicker` + auto-init on `.selectpicker`                                                                          |
+| `core/`          | Headless logic: `types`, `defaults`, `state`, `data`, `render`, `view`, `search`, `keyboard`, `positioning`, `events`, `sanitizer`, `source` |
+| `dom/helpers.ts` | Micro DOM helpers (replace jQuery utilities)                                                                                                 |
+| `themes/`        | Sass: `_variables`, `_base`, `standalone` (default), `bootstrap4`, `bootstrap5`                                                              |
+| `i18n/`          | Per-locale modules registered via `registerLocale()`                                                                                         |
 
 Build outputs land in `dist/` (`esm/`, `umd/`, `css/` one file per theme, `types/`, compiled i18n).
 
@@ -59,8 +59,10 @@ is needed (e.g. sheet dimensions, dark mode) — they are not the theming API.
 - Instantiate with `new Selectpicker(el, options)`; auto-init on `.selectpicker`; global `Selectpicker` (UMD/IIFE).
 - Events are `CustomEvent`s namespaced `selectpicker:*` (e.g. `show`, `shown`, `hide`, `hidden`, `change`,
   `rendered`, `refreshed`, `ready`, `fetched`), payload in `event.detail`.
-- `theme` option: `'auto' | 'standalone' | 'bootstrap4' | 'bootstrap5'` (default `'auto'`) — replaces any
-  runtime framework-version sniffing.
+- **The theme is selected by which CSS you import** (`selectpicker.css` = standalone,
+  `selectpicker-bootstrap4.css`, `selectpicker-bootstrap5.css`) — there is **no `theme` JS option**. The JS is
+  theme-agnostic: a single stable set of class names, no framework-version sniffing; chrome (tick, caret, clear)
+  is rendered in CSS.
 
 ## Conventions
 
@@ -69,6 +71,10 @@ is needed (e.g. sheet dimensions, dark mode) — they are not the theming API.
   i18n strings and content are re-authored, never copied.
 - **Vanilla strict** — no jQuery, no UI framework at runtime; the only runtime dependency is `@floating-ui/dom`.
 - **Theming API is SCSS `$sp-*` variables** (`!default`) — never hard-code appearance in the base stylesheet.
+- **TDD — tests ship in the same commit as the code they cover.** Test-first for pure logic (headless core:
+  data, search, keyboard, sanitizer, state/val); test-alongside or e2e for DOM rendering, the dropdown engine,
+  sheet mode, theming and i18n. A unit of work is done only when its tests are green — there is no trailing
+  "add coverage" phase. Unit tests run on Vitest + happy-dom; browser/interaction and theming via Playwright.
 - **Public-repo hygiene** — everything committed/published (repo, npm, CDN, docs) must be **self-contained**:
   never commit or reference local working directories, absolute machine paths, or personal tooling dotfiles.
 - Insert real Unicode characters directly in source/strings — never escape sequences.
@@ -77,13 +83,13 @@ is needed (e.g. sheet dimensions, dark mode) — they are not the theming API.
 
 Populated in the foundations phase (`package.json` scripts). Intended surface once tooling lands:
 
-| Task       | Command                    |
-|------------|----------------------------|
-| Dev/build  | `npm run build`            |
-| Unit tests | `npm run test`             |
-| E2E tests  | `npm run test:e2e`         |
-| Lint       | `npm run lint`             |
-| Typecheck  | `npm run typecheck`        |
+| Task       | Command             |
+|------------|---------------------|
+| Dev/build  | `npm run build`     |
+| Unit tests | `npm run test`      |
+| E2E tests  | `npm run test:e2e`  |
+| Lint       | `npm run lint`      |
+| Typecheck  | `npm run typecheck` |
 
 ## Development phases
 
