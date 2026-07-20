@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>selectpicker — source (ajax) fixture</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 40px;
+      }
+      .sp {
+        position: relative;
+        display: inline-block;
+        min-width: 240px;
+      }
+      .sp__native {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+      }
+      .sp__toggle {
+        width: 100%;
+        text-align: left;
+        padding: 6px 10px;
+      }
+      .sp__menu {
+        position: absolute;
+        z-index: 100;
+        min-width: 100%;
+        background: #fff;
+        border: 1px solid #bbb;
+      }
+      .sp__inner {
+        overflow-y: auto;
+        max-height: 200px;
+      }
+      .sp__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .sp__item {
+        padding: 6px 10px;
+        height: 20px;
+        box-sizing: content-box;
+        cursor: pointer;
+      }
+      .sp__search {
+        padding: 6px;
+      }
+      .sp__search-input {
+        width: 100%;
+        box-sizing: border-box;
+      }
+    </style>
+  </head>
+  <body>
+    <label for="remote">Remote</label>
+    <select id="remote"></select>
+
+    <script type="module">
+      import { Selectpicker } from '/src/index.ts';
+
+      const master = Array.from({ length: 100 }, (_, i) => ({
+        value: String(i),
+        text: `Item ${i}`,
+      }));
+
+      window.fetched = 0;
+      const select = document.getElementById('remote');
+      select.addEventListener('selectpicker:fetched', () => {
+        window.fetched += 1;
+      });
+
+      window.picker = new Selectpicker(select, {
+        liveSearch: true,
+        source: {
+          pageSize: 20,
+          data(callback, page) {
+            const start = (page - 1) * 20;
+            const slice = master.slice(start, start + 20);
+            callback(slice, start + 20 < master.length, master.length);
+          },
+          search(callback, _page, query) {
+            const matches = master.filter((m) =>
+              m.text.toLowerCase().includes(query.toLowerCase()),
+            );
+            callback(matches.slice(0, 20), false, matches.length);
+          },
+        },
+      });
+    </script>
+  </body>
+</html>

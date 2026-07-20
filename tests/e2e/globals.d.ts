@@ -8,6 +8,7 @@ declare global {
     picker: Selectpicker;
     pickers?: Record<string, Selectpicker>;
     maxReached?: number;
+    fetched?: number;
   }
 }
 

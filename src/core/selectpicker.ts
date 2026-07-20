@@ -7,7 +7,7 @@
  */
 import { parseDataset } from './attributes';
 import { CLASS } from './classes';
-import { normalizeSelect } from './data';
+import { normalizeSelect, normalizeSource } from './data';
 import { resolveOptions } from './defaults';
 import { emit } from './events';
 import { DropdownEngine } from './positioning';
@@ -20,6 +20,7 @@ import {
 } from './render';
 import { TypeAheadBuffer, matchTypeAhead, moveActive, navigablePositions } from './keyboard';
 import { filterModel, hasResults } from './search';
+import { SourceController } from './source';
 import { buildPositionTable, computeWindow, isVirtual } from './view';
 import {
   deselectAll,
@@ -75,6 +76,11 @@ export class Selectpicker {
   private itemSizes: { option: number; group: number; divider: number } | null = null;
   private scrollRaf: number | null = null;
 
+  // Data source (ajax)
+  private sourceCtl: SourceController | null = null;
+  /** Selected values tracked across source fetches (source options have no `<option>`). */
+  private selectedValues = new Set<string>();
+
   private clearBtn: HTMLElement | null = null;
   private notifyTimer: ReturnType<typeof setTimeout> | null = null;
   private disposers: Array<() => void> = [];
@@ -92,6 +98,11 @@ export class Selectpicker {
 
     this.mount();
     this.render();
+
+    if (this.opts.source) {
+      this.sourceCtl = new SourceController(this.opts.source);
+      this.loadSource('');
+    }
 
     queueMicrotask(() => {
       if (!this.destroyed) emit(this.element, EVENTS.ready);
@@ -432,6 +443,69 @@ export class Selectpicker {
     }
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Data source (ajax)                                                  */
+  /* ------------------------------------------------------------------ */
+
+  private loadSource(query: string): void {
+    if (!this.sourceCtl) return;
+    this.wrapper.classList.add(CLASS.loading);
+    this.sourceCtl.load(query, () => this.onSourceLoaded());
+  }
+
+  private onSourceLoaded(): void {
+    this.wrapper.classList.remove(CLASS.loading);
+    this.rebuildModelFromSource();
+    this.inner.scrollTop = 0;
+    this.render();
+    emit(this.element, EVENTS.fetched);
+  }
+
+  private onSourceMore(): void {
+    const prevScroll = this.inner.scrollTop;
+    this.rebuildModelFromSource();
+    this.renderList();
+    this.inner.scrollTop = prevScroll;
+    emit(this.element, EVENTS.fetched);
+  }
+
+  /** Rebuild the model from accumulated source items, preserving selection. */
+  private rebuildModelFromSource(): void {
+    this.model = normalizeSource(this.sourceCtl!.items, this.opts);
+    // Absorb source-declared selection, then apply the tracked set.
+    for (const item of this.model) {
+      if (item.type === 'option' && item.selected) this.selectedValues.add(item.value);
+    }
+    for (const item of this.model) {
+      if (item.type === 'option') item.selected = this.selectedValues.has(item.value);
+    }
+    this.viewItems = this.model;
+  }
+
+  /**
+   * Mirror source selection into tracked values and synthesized `<option>`s, so
+   * `select.value` and form submission stay correct (source options have no DOM node).
+   */
+  private syncSourceSelection(): void {
+    this.selectedValues = new Set(
+      this.model
+        .filter((i): i is OptionItem => i.type === 'option' && i.selected)
+        .map((i) => i.value),
+    );
+    for (const stale of this.element.querySelectorAll('option[data-sp-synth]')) stale.remove();
+    for (const value of this.selectedValues) {
+      const item = this.model.find(
+        (i): i is OptionItem => i.type === 'option' && i.value === value,
+      );
+      const option = document.createElement('option');
+      option.value = value;
+      option.selected = true;
+      option.textContent = item?.text ?? value;
+      option.setAttribute('data-sp-synth', '');
+      this.element.appendChild(option);
+    }
+  }
+
   private onKeyDown(event: KeyboardEvent): void {
     const { key } = event;
     const inSearch = event.target === this.searchInput;
@@ -545,8 +619,15 @@ export class Selectpicker {
 
   private onSearchInput(): void {
     this.query = this.searchInput?.value ?? '';
-    this.viewItems = filterModel(this.model, this.query, this.opts);
     this.inner.scrollTop = 0;
+
+    // Server-side search: delegate to the source; the response rebuilds the view.
+    if (this.sourceCtl && this.opts.source?.search) {
+      this.loadSource(this.query);
+      return;
+    }
+
+    this.viewItems = filterModel(this.model, this.query, this.opts);
     this.renderList();
     this.engine.update();
   }
@@ -777,12 +858,24 @@ export class Selectpicker {
   }
 
   private onScroll(): void {
+    this.maybeLoadMore();
     if (!this.engine.isOpen || !this.isVirtualView || !this.itemSizes) return;
     if (this.scrollRaf != null) return;
     this.scrollRaf = requestAnimationFrame(() => {
       this.scrollRaf = null;
       this.renderWindow();
     });
+  }
+
+  /** Fetch the next source page when scrolled near the bottom. */
+  private maybeLoadMore(): void {
+    if (!this.sourceCtl || !this.sourceCtl.hasMore || this.sourceCtl.loading) return;
+    if (this.query && this.opts.source?.search && this.sourceCtl.mode !== 'search') return;
+    const el = this.inner;
+    const threshold = (this.itemSizes?.option ?? 32) * 3;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - threshold) {
+      this.sourceCtl.loadMore(() => this.onSourceMore());
+    }
   }
 
   private renderLabelOnly(): void {
@@ -815,6 +908,7 @@ export class Selectpicker {
     const changed = mutate();
     if (!changed) return;
 
+    if (this.sourceCtl) this.syncSourceSelection();
     this.dispatchNativeChange();
     this.refreshSelectionUI();
     emit<ChangeDetail>(this.element, EVENTS.change, {
