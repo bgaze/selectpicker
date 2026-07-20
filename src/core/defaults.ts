@@ -14,7 +14,7 @@ const ARIA_ATTRIBUTE_PATTERN = /^aria-[\w-]*$/i;
 export const DEFAULT_WHITELIST: WhiteList = {
   '*': ['class', 'dir', 'id', 'lang', 'role', 'style', 'tabindex', ARIA_ATTRIBUTE_PATTERN],
   a: ['href', 'target', 'title', 'rel'],
-  img: ['src', 'srcset', 'alt', 'title', 'width', 'height'],
+  img: ['src', 'alt', 'title', 'width', 'height'],
   b: [],
   br: [],
   code: [],
