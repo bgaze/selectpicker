@@ -17,6 +17,7 @@ import {
   renderNoResults,
   renderOption,
 } from './render';
+import { TypeAheadBuffer, matchTypeAhead, moveActive, navigablePositions } from './keyboard';
 import { filterModel, hasResults } from './search';
 import {
   deselectAll,
@@ -62,6 +63,9 @@ export class Selectpicker {
   private viewItems: Item[] = [];
   private liByIndex = new Map<number, HTMLLIElement>();
   private query = '';
+  /** Active (highlighted) position within `viewItems`, or -1 for none. */
+  private activePos = -1;
+  private typeAhead = new TypeAheadBuffer();
 
   private disposers: Array<() => void> = [];
   private applyingChange = false;
@@ -161,6 +165,7 @@ export class Selectpicker {
         if (!this.toggleBtn.disabled) this.engine.toggle();
       }),
       on(this.list, 'click', (event) => this.onListClick(event)),
+      on(this.wrapper, 'keydown', (event) => this.onKeyDown(event as KeyboardEvent)),
     );
   }
 
@@ -285,7 +290,11 @@ export class Selectpicker {
   private onListClick(event: Event): void {
     const li = (event.target as Element).closest(`.${CLASS.item}`);
     if (!li) return;
-    const index = Number((li as HTMLElement).dataset.index);
+    this.activateIndex(Number((li as HTMLElement).dataset.index));
+  }
+
+  /** Toggle the option at a model index and, for single selects, close. */
+  private activateIndex(index: number): void {
     const item = this.optionAt(index);
     if (!item || item.disabled) return;
 
@@ -296,6 +305,115 @@ export class Selectpicker {
       this.engine.close();
       this.toggleBtn.focus();
     }
+  }
+
+  private onKeyDown(event: KeyboardEvent): void {
+    const { key } = event;
+    const inSearch = event.target === this.searchInput;
+
+    if (!this.engine.isOpen) {
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        event.preventDefault();
+        this.show();
+        this.moveActiveBy(key === 'ArrowUp' ? 'up' : 'down');
+      } else if (key === 'Enter' || key === ' ') {
+        event.preventDefault();
+        this.show();
+      }
+      return;
+    }
+
+    switch (key) {
+      case 'ArrowDown':
+        event.preventDefault();
+        this.moveActiveBy('down');
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        this.moveActiveBy('up');
+        break;
+      case 'Home':
+        if (!inSearch) {
+          event.preventDefault();
+          this.moveActiveBy('home');
+        }
+        break;
+      case 'End':
+        if (!inSearch) {
+          event.preventDefault();
+          this.moveActiveBy('end');
+        }
+        break;
+      case 'Enter':
+        event.preventDefault();
+        this.activateActive();
+        break;
+      case ' ':
+        if (!inSearch) {
+          event.preventDefault();
+          this.activateActive();
+        }
+        break;
+      case 'Tab':
+        if (this.opts.selectOnTab) {
+          event.preventDefault();
+          this.activateActive();
+        }
+        this.hide();
+        break;
+      case 'Escape':
+        // Handled by the engine's own dismiss listener.
+        break;
+      default:
+        if (!inSearch && key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const buffer = this.typeAhead.push(key);
+          const pos = matchTypeAhead(
+            this.viewItems,
+            buffer,
+            this.activePos,
+            this.opts.searchNormalize,
+          );
+          if (pos >= 0) this.setActive(pos);
+        }
+    }
+  }
+
+  private moveActiveBy(direction: 'up' | 'down' | 'home' | 'end'): void {
+    const next = moveActive(navigablePositions(this.viewItems), this.activePos, direction);
+    this.setActive(next);
+  }
+
+  private activateActive(): void {
+    if (this.activePos < 0) return;
+    const item = this.viewItems[this.activePos];
+    if (item && item.type === 'option') this.activateIndex(item.index);
+  }
+
+  /** Highlight the option at `pos` within the current view (or clear when -1). */
+  private setActive(pos: number): void {
+    if (this.activePos >= 0) {
+      const prev = this.viewItems[this.activePos];
+      if (prev && prev.type === 'option') {
+        this.liByIndex.get(prev.index)?.classList.remove(CLASS.itemActive);
+      }
+    }
+
+    this.activePos = pos;
+    const host = this.searchInput ?? this.menu;
+
+    if (pos >= 0) {
+      const item = this.viewItems[pos];
+      if (item && item.type === 'option') {
+        const li = this.liByIndex.get(item.index);
+        if (li) {
+          li.classList.add(CLASS.itemActive);
+          host.setAttribute('aria-activedescendant', li.id);
+          li.scrollIntoView({ block: 'nearest' });
+          return;
+        }
+      }
+    }
+    host.removeAttribute('aria-activedescendant');
   }
 
   private onSearchInput(): void {
@@ -447,6 +565,8 @@ export class Selectpicker {
 
   private renderList(): void {
     this.liByIndex.clear();
+    this.activePos = -1;
+    (this.searchInput ?? this.menu)?.removeAttribute('aria-activedescendant');
     empty(this.list);
 
     if (this.query && !hasResults(this.viewItems)) {
