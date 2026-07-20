@@ -14,10 +14,7 @@
         <option value="cherry">Cherry</option>
       </select>
     </main>
-    <script type="module">
-      import { autoInit } from '/src/index.ts';
-      // Signal readiness to the e2e runner.
-      window.__selectpicker_ready = autoInit().length;
-    </script>
+    <!-- Side-effect import: the entry auto-initializes .selectpicker on DOM ready. -->
+    <script type="module" src="/src/index.ts"></script>
   </body>
 </html>
