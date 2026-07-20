@@ -8,6 +8,7 @@ export const CLASS = {
   wrapper: 'sp',
   open: 'sp--open',
   multiple: 'sp--multiple',
+  showTick: 'sp--show-tick',
   disabled: 'sp--disabled',
   focus: 'sp--focus',
   sheet: 'sp--sheet',
