@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.src.json",
+  "compilerOptions": {
+    "types": ["vitest/globals", "node"],
+    "declaration": false,
+    "emitDeclarationOnly": false,
+    "noEmit": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false
+  },
+  "include": ["tests", "demo"],
+  "exclude": ["dist", "node_modules"]
+}
