@@ -4,6 +4,12 @@ node_modules/
 # Build output
 dist/
 
+# Test / coverage output
+coverage/
+playwright-report/
+test-results/
+.playwright/
+
 # Working docs (local, not versioned)
 tmp/
 /todo.md
