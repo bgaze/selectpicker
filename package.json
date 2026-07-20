@@ -1,0 +1,94 @@
+{
+  "name": "@bgaze/selectpicker",
+  "version": "0.0.0",
+  "description": "A modern, framework-free (vanilla TypeScript) selectpicker: an enhanced <select> with multiselection, live search, option groups, custom content and i18n. Standalone, with optional Bootstrap 4/5 themes and a mobile full-screen sheet mode.",
+  "type": "module",
+  "license": "MIT",
+  "author": "bgaze",
+  "homepage": "https://github.com/bgaze/selectpicker#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bgaze/selectpicker.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bgaze/selectpicker/issues"
+  },
+  "keywords": [
+    "select",
+    "selectpicker",
+    "dropdown",
+    "multiselect",
+    "combobox",
+    "typescript",
+    "vanilla",
+    "bootstrap",
+    "floating-ui",
+    "accessible"
+  ],
+  "sideEffects": [
+    "./dist/esm/index.js",
+    "*.css",
+    "*.scss"
+  ],
+  "main": "./dist/umd/selectpicker.umd.cjs",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/types/index.d.ts",
+  "unpkg": "./dist/umd/selectpicker.umd.cjs",
+  "jsdelivr": "./dist/umd/selectpicker.umd.cjs",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/umd/selectpicker.umd.cjs"
+    },
+    "./css/standalone": "./dist/css/selectpicker.css",
+    "./css/bootstrap4": "./dist/css/selectpicker-bootstrap4.css",
+    "./css/bootstrap5": "./dist/css/selectpicker-bootstrap5.css",
+    "./scss/*": "./src/themes/*",
+    "./i18n/*": "./dist/esm/i18n/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src/themes",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run build:js && npm run build:css",
+    "build:js": "vite build",
+    "build:css": "node scripts/build-css.mjs",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit -p tsconfig.src.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.node.json"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@floating-ui/dom": "^1.8.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.61.1",
+    "@vitest/coverage-v8": "^4.1.10",
+    "eslint": "^10.7.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.7.0",
+    "happy-dom": "^20.11.0",
+    "prettier": "^3.9.5",
+    "sass": "^1.101.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.64.0",
+    "vite": "^8.1.5",
+    "vite-plugin-dts": "^5.0.3",
+    "vitest": "^4.1.10"
+  }
+}
