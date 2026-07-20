@@ -7,15 +7,138 @@
   </head>
   <body>
     <header class="demo-header">
-      <h1>@bgaze/selectpicker</h1>
-      <p class="demo-tagline">Local playground — grows alongside the build.</p>
+      <div class="demo-header__inner">
+        <div>
+          <h1>@bgaze/selectpicker</h1>
+          <p class="demo-tagline">Local playground — vanilla, standalone, framework-free.</p>
+        </div>
+        <label class="demo-theme">
+          Theme
+          <select id="theme-switcher">
+            <option value="standalone">Standalone (default)</option>
+            <option value="bootstrap4" disabled>Bootstrap 4 (step 3)</option>
+            <option value="bootstrap5" disabled>Bootstrap 5 (step 3)</option>
+          </select>
+        </label>
+      </div>
     </header>
 
-    <main id="demo-root" class="demo-main">
-      <p class="demo-note">
-        The interactive playground is wired up as the component and themes land (phases 2 &amp; 3).
-        This shell validates the dev server and entry point.
-      </p>
+    <main class="demo-main">
+      <section class="demo-grid">
+        <article class="demo-card">
+          <h2>Single</h2>
+          <select id="single" data-live-search="true" data-allow-clear="true">
+            <option value="">—</option>
+            <optgroup label="Citrus">
+              <option value="orange">Orange</option>
+              <option value="lemon">Lemon</option>
+              <option value="lime">Lime</option>
+            </optgroup>
+            <optgroup label="Berries">
+              <option value="strawberry" data-subtext="in season">Strawberry</option>
+              <option value="blueberry">Blueberry</option>
+              <option value="raspberry" disabled>Raspberry (out of stock)</option>
+            </optgroup>
+          </select>
+        </article>
+
+        <article class="demo-card">
+          <h2>Multiple · search · actions</h2>
+          <select
+            id="multi"
+            multiple
+            data-live-search="true"
+            data-actions-box="true"
+            data-done-button="true"
+            data-selected-text-format="count"
+            data-count-threshold="2"
+            data-placeholder="Pick a few"
+          >
+            <option value="html" selected>HTML</option>
+            <option value="css" selected>CSS</option>
+            <option value="ts">TypeScript</option>
+            <option value="rust">Rust</option>
+            <option value="go">Go</option>
+            <option value="py">Python</option>
+          </select>
+        </article>
+
+        <article class="demo-card">
+          <h2>Custom content</h2>
+          <select id="content">
+            <option value="fr" data-content="<span aria-hidden='true'>🇫🇷</span> France">
+              France
+            </option>
+            <option value="de" data-content="<span aria-hidden='true'>🇩🇪</span> Germany">
+              Germany
+            </option>
+            <option value="jp" data-content="<span aria-hidden='true'>🇯🇵</span> Japan">
+              Japan
+            </option>
+            <option value="br" data-content="<span aria-hidden='true'>🇧🇷</span> Brazil">
+              Brazil
+            </option>
+          </select>
+        </article>
+
+        <article class="demo-card">
+          <h2>Max 2 (per select)</h2>
+          <select id="max" multiple data-max-options="2" data-placeholder="Up to 2">
+            <option value="a">Option A</option>
+            <option value="b">Option B</option>
+            <option value="c">Option C</option>
+            <option value="d">Option D</option>
+          </select>
+        </article>
+
+        <article class="demo-card">
+          <h2>Virtual scroll (1000)</h2>
+          <select id="big" data-live-search="true"></select>
+        </article>
+
+        <article class="demo-card">
+          <h2>Remote source (ajax)</h2>
+          <select id="remote" data-live-search="true"></select>
+        </article>
+
+        <article class="demo-card">
+          <h2>Responsive sheet</h2>
+          <p class="demo-hint">Resize below 768px, or force it:</p>
+          <select id="sheet" data-responsive="true" data-live-search="true">
+            <option value="1">Sheet item 1</option>
+            <option value="2">Sheet item 2</option>
+            <option value="3">Sheet item 3</option>
+            <option value="4">Sheet item 4</option>
+          </select>
+        </article>
+
+        <article class="demo-card">
+          <h2>Disabled</h2>
+          <select id="disabled" disabled>
+            <option>Cannot open</option>
+          </select>
+        </article>
+      </section>
+
+      <section class="demo-panel">
+        <h2>Controls <span class="demo-hint">(target: “Single”)</span></h2>
+        <div class="demo-controls">
+          <button data-action="toggle">Toggle</button>
+          <button data-action="val-get">Get value</button>
+          <button data-action="val-set">Set “lemon”</button>
+          <button data-action="refresh">Refresh</button>
+          <button data-action="destroy">Destroy</button>
+        </div>
+        <output id="control-output" class="demo-output"></output>
+      </section>
+
+      <section class="demo-panel">
+        <div class="demo-panel__head">
+          <h2>Event log</h2>
+          <button id="clear-log">Clear</button>
+        </div>
+        <ol id="event-log" class="demo-log"></ol>
+      </section>
     </main>
 
     <script type="module" src="./main.ts"></script>
