@@ -165,7 +165,10 @@ export class Selectpicker {
         if (!this.toggleBtn.disabled) this.engine.toggle();
       }),
       on(this.list, 'click', (event) => this.onListClick(event)),
-      on(this.wrapper, 'keydown', (event) => this.onKeyDown(event as KeyboardEvent)),
+      // Bound to both so nav works when focus is on the toggle (closed) or inside
+      // the menu (open) — the menu moves to <body> in sheet mode, its listener with it.
+      on(this.toggleBtn, 'keydown', (event) => this.onKeyDown(event as KeyboardEvent)),
+      on(this.menu, 'keydown', (event) => this.onKeyDown(event as KeyboardEvent)),
     );
   }
 
@@ -355,6 +358,8 @@ export class Selectpicker {
         }
         break;
       case 'Tab':
+        // In sheet mode the engine traps focus; leave Tab to it.
+        if (this.engine.isSheet) break;
         if (this.opts.selectOnTab) {
           event.preventDefault();
           this.activateActive();

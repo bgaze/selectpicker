@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>selectpicker — sheet fixture</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 20px;
+        margin: 0;
+      }
+      .filler {
+        height: 200vh;
+      }
+      .sp {
+        position: relative;
+        display: inline-block;
+        min-width: 220px;
+      }
+      .sp__native {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+      }
+      .sp__toggle {
+        width: 100%;
+        padding: 8px 10px;
+      }
+      .sp__menu {
+        background: #fff;
+        border: 1px solid #bbb;
+      }
+      .sp__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .sp__item {
+        padding: 12px 14px;
+        cursor: pointer;
+      }
+      .sp__item--selected {
+        background: #e6f0ff;
+      }
+      .sp__search {
+        padding: 8px;
+      }
+      .sp__search-input {
+        width: 100%;
+        box-sizing: border-box;
+      }
+
+      /* STRUCTURAL sheet scaffold (the real look comes from the theme, §3). */
+      .sp__backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.4);
+        z-index: 1000;
+      }
+      /* The menu is portaled to <body> in sheet mode — target it directly, not
+         scoped under the wrapper. */
+      .sp__menu[data-presentation='sheet'] {
+        position: fixed;
+        inset: 10% 5% auto 5%;
+        z-index: 1001;
+        max-height: 80vh;
+        display: flex;
+        flex-direction: column;
+      }
+      .sp__menu[data-presentation='sheet'] .sp__inner {
+        overflow-y: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <label for="picker">Pick</label>
+    <select id="picker">
+      <option value="a">Alpha</option>
+      <option value="b">Bravo</option>
+      <option value="c">Charlie</option>
+    </select>
+    <div class="filler"></div>
+
+    <script type="module">
+      import { Selectpicker } from '/src/index.ts';
+      window.Selectpicker = Selectpicker;
+      // responsive:true forces sheet mode regardless of viewport (deterministic e2e).
+      window.picker = new Selectpicker(document.getElementById('picker'), {
+        responsive: true,
+        liveSearch: true,
+      });
+    </script>
+  </body>
+</html>
