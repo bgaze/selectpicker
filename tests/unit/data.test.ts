@@ -1,5 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { normalizeSelect, normalizeSource, optionItems, selectableCount } from '../../src/core/data';
+import { describe, expect, it } from 'vitest';
+import {
+  normalizeSelect,
+  normalizeSource,
+  optionItems,
+  selectableCount,
+} from '../../src/core/data';
 import { resolveOptions } from '../../src/core/defaults';
 import type { GroupLabelItem, OptionItem } from '../../src/core/types';
 
@@ -13,7 +18,10 @@ function select(html: string): HTMLSelectElement {
 
 describe('normalizeSelect', () => {
   it('normalizes plain options with sequential indices', () => {
-    const items = normalizeSelect(select('<option value="a">A</option><option value="b">B</option>'), opts());
+    const items = normalizeSelect(
+      select('<option value="a">A</option><option value="b">B</option>'),
+      opts(),
+    );
     expect(items).toHaveLength(2);
     expect(items.map((i) => i.index)).toEqual([0, 1]);
     expect((items[0] as OptionItem).value).toBe('a');
@@ -32,7 +40,9 @@ describe('normalizeSelect', () => {
 
   it('reads data-* attributes', () => {
     const item = normalizeSelect(
-      select('<option value="v" data-subtext="sub" data-icon="ic" data-tokens="tok" data-title="ti">Text</option>'),
+      select(
+        '<option value="v" data-subtext="sub" data-icon="ic" data-tokens="tok" data-title="ti">Text</option>',
+      ),
       opts(),
     )[0] as OptionItem;
     expect(item.subtext).toBe('sub');
@@ -52,14 +62,19 @@ describe('normalizeSelect', () => {
   });
 
   it('tracks selected and disabled', () => {
-    const items = normalizeSelect(select('<option selected>A</option><option disabled>B</option>'), opts());
+    const items = normalizeSelect(
+      select('<option selected>A</option><option disabled>B</option>'),
+      opts(),
+    );
     expect((items[0] as OptionItem).selected).toBe(true);
     expect((items[1] as OptionItem).disabled).toBe(true);
   });
 
   it('excludes hidden options', () => {
     const items = normalizeSelect(
-      select('<option>A</option><option hidden>H1</option><option data-hidden="true">H2</option><option style="display: none">H3</option>'),
+      select(
+        '<option>A</option><option hidden>H1</option><option data-hidden="true">H2</option><option style="display: none">H3</option>',
+      ),
       opts(),
     );
     expect(items.map((i) => (i as OptionItem).text)).toEqual(['A']);
@@ -82,10 +97,18 @@ describe('normalizeSelect', () => {
   describe('optgroups', () => {
     it('flattens a group into label + options wrapped by dividers', () => {
       const items = normalizeSelect(
-        select('<option>Top</option><optgroup label="G" data-max-options="2"><option>A</option><option>B</option></optgroup>'),
+        select(
+          '<option>Top</option><optgroup label="G" data-max-options="2"><option>A</option><option>B</option></optgroup>',
+        ),
         opts(),
       );
-      expect(items.map((i) => i.type)).toEqual(['option', 'divider', 'optgroup-label', 'option', 'option']);
+      expect(items.map((i) => i.type)).toEqual([
+        'option',
+        'divider',
+        'optgroup-label',
+        'option',
+        'option',
+      ]);
       const label = items[2] as GroupLabelItem;
       expect(label.display).toBe('G');
       expect(label.optId).toBe(0);
@@ -111,7 +134,9 @@ describe('normalizeSelect', () => {
 
     it('never produces leading, trailing or back-to-back dividers', () => {
       const items = normalizeSelect(
-        select('<optgroup label="G1"><option>A</option></optgroup><optgroup label="G2"><option>B</option></optgroup>'),
+        select(
+          '<optgroup label="G1"><option>A</option></optgroup><optgroup label="G2"><option>B</option></optgroup>',
+        ),
         opts(),
       );
       // G1(label,A) | divider | G2(label,B) — single divider between groups, none at the edges.
@@ -136,7 +161,15 @@ describe('normalizeSource', () => {
 
   it('treats children as an optgroup', () => {
     const items = normalizeSource(
-      [{ text: 'Group', children: [{ value: 'a', text: 'A' }, { value: 'b', text: 'B' }] }],
+      [
+        {
+          text: 'Group',
+          children: [
+            { value: 'a', text: 'A' },
+            { value: 'b', text: 'B' },
+          ],
+        },
+      ],
       opts(),
     );
     expect(items.map((i) => i.type)).toEqual(['optgroup-label', 'option', 'option']);
@@ -144,7 +177,10 @@ describe('normalizeSource', () => {
   });
 
   it('supports explicit dividers and disabled flags', () => {
-    const items = normalizeSource([{ text: 'A' }, { divider: true }, { text: 'B', disabled: true }], opts());
+    const items = normalizeSource(
+      [{ text: 'A' }, { divider: true }, { text: 'B', disabled: true }],
+      opts(),
+    );
     expect(items.map((i) => i.type)).toEqual(['option', 'divider', 'option']);
     expect((items[2] as OptionItem).disabled).toBe(true);
   });

@@ -62,8 +62,7 @@ export type SourceCallback = (items: SourceItem[], hasMore?: boolean, totalItems
 
 /** A data provider: an array, or a function called `(callback, page, query)`. */
 export type SourceProvider =
-  | SourceItem[]
-  | ((this: unknown, callback: SourceCallback, page: number, query: string) => void);
+  SourceItem[] | ((this: unknown, callback: SourceCallback, page: number, query: string) => void);
 
 /** Remote/array data source with optional server-side search + pagination. */
 export interface Source {
@@ -115,7 +114,7 @@ export interface Options {
 
   /* Sizing & positioning */
   size?: 'auto' | number | false;
-  width?: 'auto' | 'fit' | string | false;
+  width?: 'auto' | 'fit' | (string & {}) | false;
   container?: string | HTMLElement | false;
   placement?: Placement;
   offset?: number;

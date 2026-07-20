@@ -38,9 +38,14 @@ function isExcluded(el: HTMLOptionElement | HTMLOptGroupElement, hideDisabled: b
  * A raw item carries everything except its final `index`, which is assigned by
  * {@link finalize} after dividers are collapsed.
  */
-type RawItem = Omit<OptionItem, 'index'> | Omit<GroupLabelItem, 'index'> | Omit<DividerItem, 'index'>;
+type RawItem =
+  Omit<OptionItem, 'index'> | Omit<GroupLabelItem, 'index'> | Omit<DividerItem, 'index'>;
 
-function optionFromElement(el: HTMLOptionElement, optId: number | null, groupDisabled: boolean): Omit<OptionItem, 'index'> {
+function optionFromElement(
+  el: HTMLOptionElement,
+  optId: number | null,
+  groupDisabled: boolean,
+): Omit<OptionItem, 'index'> {
   const text = (el.textContent ?? '').trim();
   const content = nonEmpty(attr(el, 'data-content'));
   return {
@@ -81,7 +86,7 @@ function finalize(raw: RawItem[], startIndex: number): Item[] {
   }
   while (kept.length && kept[kept.length - 1]!.type === 'divider') kept.pop();
 
-  return kept.map((item, i) => ({ ...item, index: startIndex + i }) as Item);
+  return kept.map((item, i) => ({ ...item, index: startIndex + i }));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -123,7 +128,7 @@ export function normalizeSelect(
         icon: nonEmpty(attr(child, 'data-icon')),
         className: nonEmpty(child.className),
         disabled: groupDisabled,
-        maxOptions: Number.isNaN(maxOptions as number) ? false : maxOptions,
+        maxOptions: Number.isNaN(maxOptions) ? false : maxOptions,
       } satisfies Omit<GroupLabelItem, 'index'>);
       raw.push(...groupOptions);
       raw.push(dividerRaw(groupId));
@@ -144,7 +149,11 @@ export function normalizeSelect(
 /* From a `source` array                                                       */
 /* -------------------------------------------------------------------------- */
 
-function optionFromSource(item: SourceItem, optId: number | null, groupDisabled: boolean): Omit<OptionItem, 'index'> {
+function optionFromSource(
+  item: SourceItem,
+  optId: number | null,
+  groupDisabled: boolean,
+): Omit<OptionItem, 'index'> {
   const text = item.text ?? item.value ?? '';
   const content = nonEmpty(item.content);
   return {

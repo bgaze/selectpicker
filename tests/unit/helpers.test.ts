@@ -12,7 +12,11 @@ describe('classString', () => {
 
 describe('el', () => {
   it('creates an element with class, text and attrs', () => {
-    const node = el('button', { class: ['sp__toggle', false], text: 'Hi', attrs: { type: 'button', 'aria-expanded': false } });
+    const node = el('button', {
+      class: ['sp__toggle', false],
+      text: 'Hi',
+      attrs: { type: 'button', 'aria-expanded': false },
+    });
     expect(node.tagName).toBe('BUTTON');
     expect(node.className).toBe('sp__toggle');
     expect(node.textContent).toBe('Hi');
@@ -87,6 +91,8 @@ describe('qsa', () => {
 
 describe('escapeHtml', () => {
   it('escapes HTML-significant characters', () => {
-    expect(escapeHtml('<a href="x">&\'</a>')).toBe('&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;');
+    expect(escapeHtml('<a href="x">&\'</a>')).toBe(
+      '&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;',
+    );
   });
 });
