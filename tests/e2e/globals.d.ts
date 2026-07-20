@@ -7,6 +7,7 @@ declare global {
     Selectpicker: typeof Selectpicker;
     picker: Selectpicker;
     pickers?: Record<string, Selectpicker>;
+    maxReached?: number;
   }
 }
 

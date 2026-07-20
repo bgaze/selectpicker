@@ -14,6 +14,8 @@ export const CLASS = {
   sheet: 'sp--sheet',
   placeholder: 'sp--placeholder',
   loading: 'sp--loading',
+  nativeMenu: 'sp--native-menu',
+  hasValue: 'sp--has-value',
 
   // The original <select>, kept for form submission, visually hidden.
   native: 'sp__native',
@@ -52,6 +54,7 @@ export const CLASS = {
   groupLabel: 'sp__group-label',
   divider: 'sp__divider',
   noResults: 'sp__no-results',
+  notify: 'sp__notify',
 
   // Sheet
   backdrop: 'sp__backdrop',

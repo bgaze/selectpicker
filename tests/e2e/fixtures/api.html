@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>selectpicker — API fixture</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 40px;
+      }
+      .sp {
+        position: relative;
+        display: inline-block;
+        min-width: 240px;
+      }
+      .sp__native {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+      }
+      .sp__toggle {
+        width: 100%;
+        text-align: left;
+        padding: 6px 28px 6px 10px;
+      }
+      .sp__menu {
+        position: absolute;
+        z-index: 100;
+        min-width: 100%;
+        background: #fff;
+        border: 1px solid #bbb;
+      }
+      .sp__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .sp__item {
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      .sp__item--selected {
+        background: #e6f0ff;
+      }
+      .sp__notify {
+        padding: 6px 10px;
+        background: #fff3cd;
+      }
+      /* Clear button is only usable when there is a value. */
+      .sp__clear {
+        position: absolute;
+        right: 4px;
+        top: 4px;
+        display: none;
+      }
+      .sp--has-value .sp__clear {
+        display: inline-block;
+      }
+    </style>
+  </head>
+  <body>
+    <label for="cfg">Configured via data-*</label>
+    <select
+      id="cfg"
+      multiple
+      data-live-search="true"
+      data-max-options="2"
+      data-allow-clear="true"
+      data-placeholder="Choose up to 2"
+    >
+      <option value="a">Alpha</option>
+      <option value="b">Bravo</option>
+      <option value="c">Charlie</option>
+      <option value="d">Delta</option>
+    </select>
+
+    <script type="module">
+      import { Selectpicker } from '/src/index.ts';
+      window.Selectpicker = Selectpicker;
+      // The constructor reads the data-* attributes.
+      window.picker = new Selectpicker(document.getElementById('cfg'));
+      window.maxReached = 0;
+      document.getElementById('cfg').addEventListener('selectpicker:maxReached', () => {
+        window.maxReached += 1;
+      });
+    </script>
+  </body>
+</html>

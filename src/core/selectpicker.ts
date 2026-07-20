@@ -5,6 +5,7 @@
  * to the dropdown engine (§2.3), renders via render.ts, and filters via search.ts.
  * Keyboard navigation, sheet mode and source/pagination are layered in next.
  */
+import { parseDataset } from './attributes';
 import { CLASS } from './classes';
 import { normalizeSelect } from './data';
 import { resolveOptions } from './defaults';
@@ -31,7 +32,9 @@ import {
 import { EVENTS } from './types';
 import type {
   ChangeDetail,
+  GroupLabelItem,
   Item,
+  MaxReachedDetail,
   OptionItem,
   Options,
   ResolvedOptions,
@@ -67,13 +70,16 @@ export class Selectpicker {
   private activePos = -1;
   private typeAhead = new TypeAheadBuffer();
 
+  private clearBtn: HTMLElement | null = null;
+  private notifyTimer: ReturnType<typeof setTimeout> | null = null;
   private disposers: Array<() => void> = [];
   private applyingChange = false;
   private destroyed = false;
 
   constructor(element: HTMLSelectElement, options: Options = {}) {
     this.element = element;
-    this.opts = resolveOptions(options);
+    // Explicit options win over declarative data-* attributes.
+    this.opts = resolveOptions({ ...parseDataset(element), ...options });
     this.multipleFlag = isMultiple(element);
     this.model = normalizeSelect(element, this.opts);
     this.viewItems = this.model;
@@ -133,15 +139,21 @@ export class Selectpicker {
     });
     select.parentNode?.insertBefore(this.wrapper, select);
 
-    // Keep the native select for form submission; take it out of the a11y tree.
     select.classList.add(CLASS.native);
-    select.setAttribute('tabindex', '-1');
-    select.setAttribute('aria-hidden', 'true');
+    if (this.opts.nativeMenu) {
+      // Hand off to the native OS select: keep it interactive, overlaid on the toggle.
+      this.wrapper.classList.add(CLASS.nativeMenu);
+    } else {
+      // Keep the native select for form submission; take it out of the a11y tree.
+      select.setAttribute('tabindex', '-1');
+      select.setAttribute('aria-hidden', 'true');
+    }
     this.wrapper.appendChild(select);
 
     this.buildToggle();
     this.buildMenu();
     this.wrapper.append(this.toggleBtn, this.menu);
+    if (this.clearBtn) this.wrapper.appendChild(this.clearBtn);
 
     this.engine = new DropdownEngine({
       wrapper: this.wrapper,
@@ -160,9 +172,19 @@ export class Selectpicker {
       },
     });
 
+    if (this.opts.nativeMenu) {
+      // The OS menu drives selection; mirror its changes into our label.
+      this.disposers.push(
+        on(this.element, 'change', () => {
+          this.syncModelFromDom();
+          this.renderLabelOnly();
+        }),
+      );
+    }
+
     this.disposers.push(
       on(this.toggleBtn, 'click', () => {
-        if (!this.toggleBtn.disabled) this.engine.toggle();
+        if (!this.toggleBtn.disabled && !this.opts.nativeMenu) this.engine.toggle();
       }),
       on(this.list, 'click', (event) => this.onListClick(event)),
       // Bound to both so nav works when focus is on the toggle (closed) or inside
@@ -190,6 +212,21 @@ export class Selectpicker {
       this.labelEl,
       el('span', { class: CLASS.caret, attrs: { 'aria-hidden': true } }),
     );
+
+    if (this.opts.allowClear) {
+      // Sibling of the toggle (not nested — a button cannot contain a button).
+      this.clearBtn = el('button', {
+        class: CLASS.clear,
+        attrs: { type: 'button', 'aria-label': 'Clear', tabindex: '-1' },
+      });
+      this.disposers.push(
+        on(this.clearBtn, 'click', (event) => {
+          event.stopPropagation();
+          if (this.multipleFlag) this.deselectAll();
+          else this.val(null);
+        }),
+      );
+    }
   }
 
   private buildMenu(): void {
@@ -302,11 +339,85 @@ export class Selectpicker {
     if (!item || item.disabled) return;
 
     const willSelect = !item.selected;
+    if (this.multipleFlag && willSelect && this.isBlockedByMax(item)) return;
+
     this.applyChange(() => toggleAt(this.model, index, this.multipleFlag), index, willSelect);
 
     if (!this.multipleFlag) {
       this.engine.close();
       this.toggleBtn.focus();
+    }
+  }
+
+  /** Whether selecting `item` would exceed the total or its group's limit. */
+  private isBlockedByMax(item: OptionItem): boolean {
+    const max = this.opts.maxOptions;
+    if (max !== false && this.selectedCount() >= max) {
+      this.notifyMax('all', max, null);
+      return true;
+    }
+    if (item.optId != null) {
+      const groupMax = this.groupMax(item.optId);
+      if (groupMax !== false && this.groupSelectedCount(item.optId) >= groupMax) {
+        this.notifyMax('group', groupMax, item.optId);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private selectedCount(): number {
+    return this.model.reduce((n, i) => (i.type === 'option' && i.selected ? n + 1 : n), 0);
+  }
+
+  private groupSelectedCount(optId: number): number {
+    return this.model.reduce(
+      (n, i) => (i.type === 'option' && i.optId === optId && i.selected ? n + 1 : n),
+      0,
+    );
+  }
+
+  private groupMax(optId: number): number | false {
+    const group = this.model.find(
+      (i): i is GroupLabelItem => i.type === 'optgroup-label' && i.optId === optId,
+    );
+    return group ? group.maxOptions : false;
+  }
+
+  private notifyMax(scope: 'all' | 'group', max: number, optId: number | null): void {
+    emit<MaxReachedDetail>(this.element, EVENTS.maxReached, { scope, max, optId });
+    this.showNotify(this.maxOptionsMessage(scope, max));
+  }
+
+  private maxOptionsMessage(scope: 'all' | 'group', max: number): string {
+    const text = this.opts.maxOptionsText;
+    let all: string;
+    let group: string;
+    if (typeof text === 'function') {
+      [all, group] = text(max, max);
+    } else if (Array.isArray(text)) {
+      [all, group] = text;
+    } else {
+      all = group = text;
+    }
+    return (scope === 'all' ? all : group).replace('{n}', String(max));
+  }
+
+  private showNotify(message: string): void {
+    if (this.notifyTimer) clearTimeout(this.notifyTimer);
+    let notify = this.menu.querySelector<HTMLElement>(`.${CLASS.notify}`);
+    if (!notify) {
+      notify = el('div', { class: CLASS.notify, attrs: { role: 'status', 'aria-live': 'polite' } });
+      this.menu.insertBefore(notify, this.menu.firstChild);
+    }
+    notify.textContent = message;
+    this.notifyTimer = setTimeout(() => notify?.remove(), 2000);
+  }
+
+  /** Refresh cached selection flags from the live `<option>` elements. */
+  private syncModelFromDom(): void {
+    for (const item of this.model) {
+      if (item.type === 'option' && item.element) item.selected = item.element.selected;
     }
   }
 
@@ -541,6 +652,7 @@ export class Selectpicker {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    if (this.notifyTimer) clearTimeout(this.notifyTimer);
     this.engine.destroy();
     for (const dispose of this.disposers) dispose();
     this.disposers = [];
@@ -591,6 +703,7 @@ export class Selectpicker {
     empty(this.labelEl);
     this.labelEl.appendChild(label.node);
     this.wrapper.classList.toggle(CLASS.placeholder, label.isPlaceholder);
+    this.wrapper.classList.toggle(CLASS.hasValue, !label.isPlaceholder);
     this.toggleBtn.title = label.text;
     this.toggleBtn.setAttribute('aria-label', label.text);
   }
