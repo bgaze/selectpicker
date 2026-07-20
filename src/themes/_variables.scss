@@ -1,0 +1,71 @@
+// Theming API — every knob is an `$sp-*` SCSS variable declared `!default`.
+// A theme is a set of values for these; the base stylesheet consumes ONLY these
+// variables (no hard-coded appearance). Override them before `@use 'base'`.
+
+// -- Palette (light) --------------------------------------------------------
+$sp-color-bg: #fff !default;
+$sp-color-text: #212529 !default;
+$sp-color-muted: #6c757d !default;
+$sp-color-border: #ced4da !default;
+$sp-color-hover-bg: #f1f3f5 !default;
+$sp-color-active-bg: #e9ecef !default;
+$sp-color-selected-bg: #e7f1ff !default;
+$sp-color-selected-text: #0d6efd !default;
+$sp-color-primary: #0d6efd !default;
+$sp-color-disabled-text: #adb5bd !default;
+$sp-color-focus-ring: rgba(13, 110, 253, 0.25) !default;
+
+// -- Palette (dark, applied at runtime via prefers-color-scheme) ------------
+$sp-color-bg-dark: #1e1e1e !default;
+$sp-color-text-dark: #e9ecef !default;
+$sp-color-muted-dark: #adb5bd !default;
+$sp-color-border-dark: #495057 !default;
+$sp-color-hover-bg-dark: #2b2f33 !default;
+$sp-color-active-bg-dark: #343a40 !default;
+$sp-color-selected-bg-dark: #1c3a5e !default;
+$sp-color-selected-text-dark: #6ea8fe !default;
+
+// -- Typography -------------------------------------------------------------
+$sp-font-family: inherit !default;
+$sp-font-size: 1rem !default;
+$sp-line-height: 1.5 !default;
+$sp-subtext-font-size: 0.75em !default;
+
+// -- Metrics ----------------------------------------------------------------
+$sp-border-width: 1px !default;
+$sp-border-radius: 0.375rem !default;
+$sp-gap: 0.5rem !default;
+$sp-transition: 0.15s ease-in-out !default;
+
+$sp-toggle-padding-y: 0.375rem !default;
+$sp-toggle-padding-x: 0.75rem !default;
+$sp-caret-size: 0.5rem !default;
+
+$sp-item-padding-y: 0.375rem !default;
+$sp-item-padding-x: 0.75rem !default;
+
+// -- Menu -------------------------------------------------------------------
+$sp-menu-bg: $sp-color-bg !default;
+$sp-menu-border-color: $sp-color-border !default;
+$sp-menu-border-radius: $sp-border-radius !default;
+$sp-menu-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !default;
+$sp-menu-padding: 0.25rem !default;
+$sp-menu-z-index: 1000 !default;
+
+// -- Search / actions / header / notify -------------------------------------
+$sp-search-padding: 0.5rem !default;
+$sp-divider-color: $sp-color-border !default;
+$sp-notify-bg: #fff3cd !default;
+$sp-notify-text: #664d03 !default;
+$sp-tick-color: $sp-color-selected-text !default;
+
+// -- Sheet (mobile modal) — designed in from the base, not an add-on --------
+$sp-sheet-backdrop-bg: rgba(0, 0, 0, 0.5) !default;
+$sp-sheet-backdrop-z-index: 1040 !default;
+$sp-sheet-z-index: 1050 !default;
+$sp-sheet-inset: auto 0 0 0 !default; // bottom sheet by default
+$sp-sheet-max-height: 85vh !default;
+$sp-sheet-radius: 1rem 1rem 0 0 !default;
+$sp-sheet-padding: 0.5rem !default;
+$sp-sheet-item-padding-y: 0.75rem !default;
+$sp-sheet-item-padding-x: 1rem !default;

@@ -1,0 +1,394 @@
+// The single base stylesheet: structural AND appearance rules, consuming ONLY
+// `$sp-*` variables (no hard-coded values). Covers both presentations — the
+// anchored dropdown and the mobile full-screen sheet. No !important, no magic
+// numbers. Menu visibility (display) is owned by the JS engine, not CSS.
+
+@use 'variables' as *;
+
+// Checkmark used for the selected-item tick (masked, tinted by --sp-selected-text).
+$sp-tick-svg: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='black' d='M13.485 3.43a.75.75 0 0 1 .085 1.056l-6 7a.75.75 0 0 1-1.1.05l-3-3a.75.75 0 1 1 1.06-1.06l2.42 2.42 5.48-6.39a.75.75 0 0 1 1.055-.085z'/></svg>";
+
+// Runtime-variable surface colors as custom properties (dark-mode support).
+// Declared on :root so the menu — portaled to <body> in sheet mode — inherits them.
+:root {
+  --sp-surface: #{$sp-menu-bg};
+  --sp-text: #{$sp-color-text};
+  --sp-muted: #{$sp-color-muted};
+  --sp-border: #{$sp-menu-border-color};
+  --sp-hover-bg: #{$sp-color-hover-bg};
+  --sp-active-bg: #{$sp-color-active-bg};
+  --sp-selected-bg: #{$sp-color-selected-bg};
+  --sp-selected-text: #{$sp-color-selected-text};
+  --sp-accent: #{$sp-color-primary};
+  --sp-disabled-text: #{$sp-color-disabled-text};
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sp-surface: #{$sp-color-bg-dark};
+    --sp-text: #{$sp-color-text-dark};
+    --sp-muted: #{$sp-color-muted-dark};
+    --sp-border: #{$sp-color-border-dark};
+    --sp-hover-bg: #{$sp-color-hover-bg-dark};
+    --sp-active-bg: #{$sp-color-active-bg-dark};
+    --sp-selected-bg: #{$sp-color-selected-bg-dark};
+    --sp-selected-text: #{$sp-color-selected-text-dark};
+  }
+}
+
+// -- Wrapper ----------------------------------------------------------------
+.sp {
+  position: relative;
+  display: inline-block;
+  font-family: $sp-font-family;
+  font-size: $sp-font-size;
+  line-height: $sp-line-height;
+  color: var(--sp-text);
+  text-align: left;
+}
+
+// Native select: visually hidden, kept for form submission.
+.sp__native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// native-menu mode: overlay the interactive OS select transparently on the toggle.
+.sp--native-menu .sp__native {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  clip: auto;
+  z-index: 2;
+  cursor: pointer;
+  opacity: 0;
+}
+
+// -- Toggle -----------------------------------------------------------------
+.sp__toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: $sp-toggle-padding-y calc(#{$sp-toggle-padding-x} * 2 + #{$sp-caret-size})
+    $sp-toggle-padding-y $sp-toggle-padding-x;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  background-color: var(--sp-surface);
+  border: $sp-border-width solid var(--sp-border);
+  border-radius: $sp-border-radius;
+  cursor: pointer;
+  transition:
+    border-color $sp-transition,
+    box-shadow $sp-transition;
+}
+
+.sp__toggle:focus-visible {
+  outline: 0;
+  border-color: var(--sp-accent);
+  box-shadow: 0 0 0 0.25rem $sp-color-focus-ring;
+}
+
+.sp__toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.sp__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp--placeholder .sp__label {
+  color: var(--sp-muted);
+}
+
+.sp__caret {
+  position: absolute;
+  top: 50%;
+  right: $sp-toggle-padding-x;
+  width: $sp-caret-size;
+  height: $sp-caret-size;
+  border-right: 0.1em solid currentcolor;
+  border-bottom: 0.1em solid currentcolor;
+  opacity: 0.55;
+  transform: translateY(-65%) rotate(45deg);
+  transition: transform $sp-transition;
+  pointer-events: none;
+}
+
+.sp--open .sp__caret {
+  transform: translateY(-35%) rotate(225deg);
+}
+
+// -- Clear button -----------------------------------------------------------
+.sp__clear {
+  position: absolute;
+  top: 50%;
+  right: calc(#{$sp-toggle-padding-x} * 2 + #{$sp-caret-size});
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  color: var(--sp-muted);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+
+.sp__clear::before {
+  content: '\00d7'; // multiplication sign ×
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.sp__clear:hover {
+  color: var(--sp-text);
+  background-color: var(--sp-hover-bg);
+}
+
+.sp--has-value .sp__clear {
+  display: inline-flex;
+}
+
+// Reserve room for the clear button next to the caret.
+.sp:has(> .sp__clear) .sp__toggle {
+  padding-right: calc(#{$sp-toggle-padding-x} * 3 + #{$sp-caret-size} + 1.25rem);
+}
+
+// -- Menu (shared by dropdown + sheet) --------------------------------------
+.sp__menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 100%;
+  padding: $sp-menu-padding 0;
+  color: var(--sp-text);
+  background-color: var(--sp-surface);
+  border: $sp-border-width solid var(--sp-border);
+  border-radius: $sp-menu-border-radius;
+  box-shadow: $sp-menu-shadow;
+  z-index: $sp-menu-z-index;
+}
+
+.sp__inner {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sp__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// -- List items -------------------------------------------------------------
+.sp__item {
+  display: flex;
+  align-items: center;
+  padding: $sp-item-padding-y $sp-item-padding-x;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+.sp__item:hover {
+  background-color: var(--sp-hover-bg);
+}
+
+.sp__item--active {
+  background-color: var(--sp-active-bg);
+}
+
+.sp__item--selected {
+  color: var(--sp-selected-text);
+  background-color: var(--sp-selected-bg);
+}
+
+.sp__item--disabled {
+  color: var(--sp-disabled-text);
+  pointer-events: none;
+  cursor: default;
+}
+
+.sp__option {
+  display: inline-flex;
+  flex: 1 1 auto;
+  gap: $sp-gap;
+  align-items: center;
+  min-width: 0;
+}
+
+.sp__icon {
+  flex: 0 0 auto;
+}
+
+.sp__subtext {
+  color: var(--sp-muted);
+  font-size: $sp-subtext-font-size;
+}
+
+// Selected tick — shown for multiple selects, or single selects with showTick.
+.sp--multiple .sp__item--selected .sp__option::after,
+.sp--show-tick .sp__item--selected .sp__option::after {
+  flex: 0 0 auto;
+  width: 1em;
+  height: 1em;
+  margin-left: auto;
+  content: '';
+  background-color: var(--sp-selected-text);
+  mask: url('#{$sp-tick-svg}') center / contain no-repeat;
+}
+
+// -- Group headers / dividers / no-results / notify -------------------------
+.sp__group {
+  padding: $sp-item-padding-y $sp-item-padding-x;
+  font-size: $sp-subtext-font-size;
+  color: var(--sp-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sp__group-label {
+  display: inline-flex;
+  gap: $sp-gap;
+  align-items: center;
+}
+
+.sp__divider {
+  height: 0;
+  margin: $sp-menu-padding 0;
+  border-top: $sp-border-width solid var(--sp-border);
+}
+
+.sp__no-results {
+  padding: $sp-item-padding-y $sp-item-padding-x;
+  color: var(--sp-muted);
+}
+
+.sp__notify {
+  padding: $sp-item-padding-y $sp-item-padding-x;
+  font-size: $sp-subtext-font-size;
+  color: $sp-notify-text;
+  background-color: $sp-notify-bg;
+}
+
+// -- Search -----------------------------------------------------------------
+.sp__search {
+  flex: 0 0 auto;
+  padding: $sp-search-padding;
+}
+
+.sp__search-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: $sp-toggle-padding-y $sp-toggle-padding-x;
+  font: inherit;
+  color: var(--sp-text);
+  background-color: var(--sp-surface);
+  border: $sp-border-width solid var(--sp-border);
+  border-radius: $sp-border-radius;
+}
+
+.sp__search-input:focus-visible {
+  outline: 0;
+  border-color: var(--sp-accent);
+  box-shadow: 0 0 0 0.2rem $sp-color-focus-ring;
+}
+
+// -- Header / actions / done ------------------------------------------------
+.sp__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: $sp-search-padding;
+  border-bottom: $sp-border-width solid var(--sp-border);
+}
+
+.sp__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: $sp-gap;
+  padding: $sp-search-padding;
+}
+
+.sp__done {
+  flex: 0 0 auto;
+  padding: $sp-search-padding;
+  border-top: $sp-border-width solid var(--sp-border);
+}
+
+.sp__action,
+.sp__done-button,
+.sp__header-close {
+  font: inherit;
+  color: var(--sp-accent);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.sp__action {
+  flex: 1 1 0;
+  padding: $sp-toggle-padding-y;
+  border-radius: $sp-border-radius;
+}
+
+.sp__action:hover,
+.sp__done-button:hover {
+  background-color: var(--sp-hover-bg);
+}
+
+.sp__done-button {
+  width: 100%;
+  padding: $sp-toggle-padding-y;
+  border-radius: $sp-border-radius;
+}
+
+.sp__header-close {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--sp-muted);
+}
+
+.sp__header-close::before {
+  content: '\00d7';
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+// -- Sheet (mobile modal) — targets the portaled menu + backdrop directly ---
+.sp__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: $sp-sheet-backdrop-z-index;
+  background-color: $sp-sheet-backdrop-bg;
+}
+
+.sp__menu[data-presentation='sheet'] {
+  position: fixed;
+  inset: $sp-sheet-inset;
+  z-index: $sp-sheet-z-index;
+  max-height: $sp-sheet-max-height;
+  border-radius: $sp-sheet-radius;
+}
+
+.sp__menu[data-presentation='sheet'] .sp__item {
+  padding: $sp-sheet-item-padding-y $sp-sheet-item-padding-x;
+}

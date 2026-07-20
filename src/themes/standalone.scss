@@ -1,0 +1,5 @@
+// Standalone theme (default) — the reference look, no Bootstrap required.
+// It is simply the base stylesheet compiled with the default `$sp-*` values;
+// those defaults constitute the neutral, Bootstrap-like standalone appearance.
+// Output: dist/css/selectpicker.css
+@use 'base';
