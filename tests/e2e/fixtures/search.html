@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>selectpicker — search & actions fixture</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 40px;
+      }
+      .sp {
+        position: relative;
+        display: inline-block;
+        min-width: 240px;
+      }
+      .sp__native {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+      }
+      .sp__toggle {
+        width: 100%;
+        text-align: left;
+        padding: 6px 10px;
+      }
+      .sp__menu {
+        position: absolute;
+        z-index: 100;
+        min-width: 100%;
+        background: #fff;
+        border: 1px solid #bbb;
+      }
+      .sp__inner {
+        overflow-y: auto;
+      }
+      .sp__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .sp__item {
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      .sp__item--selected {
+        background: #e6f0ff;
+      }
+      .sp__search {
+        padding: 6px;
+      }
+      .sp__search-input {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .sp__actions,
+      .sp__done,
+      .sp__header {
+        display: flex;
+        gap: 6px;
+        padding: 6px;
+      }
+      .sp__no-results {
+        padding: 6px 10px;
+        color: #999;
+      }
+    </style>
+  </head>
+  <body>
+    <label for="fruits">Fruits</label>
+    <select id="fruits" multiple>
+      <option value="apple">Apple</option>
+      <option value="apricot">Apricot</option>
+      <option value="banana">Banana</option>
+      <option value="cherry">Cherry</option>
+      <option value="grape">Grape</option>
+    </select>
+
+    <script type="module">
+      import { Selectpicker } from '/src/index.ts';
+      window.picker = new Selectpicker(document.getElementById('fruits'), {
+        liveSearch: true,
+        actionsBox: true,
+        doneButton: true,
+        searchPlaceholder: 'Filter…',
+      });
+    </script>
+  </body>
+</html>

@@ -1,16 +1,23 @@
 /**
  * The Selectpicker class — constructor, DOM scaffold, public API and wiring.
  *
- * Owns the generated UI (toggle + menu), delegates positioning/open/close to the
- * dropdown engine (§2.3), and renders via render.ts. Search, keyboard navigation,
- * sheet mode and source/pagination are layered in across the rest of Phase 2.
+ * Owns the generated UI (toggle + menu chrome), delegates positioning/open/close
+ * to the dropdown engine (§2.3), renders via render.ts, and filters via search.ts.
+ * Keyboard navigation, sheet mode and source/pagination are layered in next.
  */
 import { CLASS } from './classes';
 import { normalizeSelect } from './data';
 import { resolveOptions } from './defaults';
 import { emit } from './events';
 import { DropdownEngine } from './positioning';
-import { buildItems, renderLabel } from './render';
+import {
+  renderDivider,
+  renderGroupLabel,
+  renderLabel,
+  renderNoResults,
+  renderOption,
+} from './render';
+import { filterModel, hasResults } from './search';
 import {
   deselectAll,
   getSelectedItems,
@@ -48,10 +55,14 @@ export class Selectpicker {
   private menu!: HTMLElement;
   private inner!: HTMLElement;
   private list!: HTMLUListElement;
+  private searchInput: HTMLInputElement | null = null;
   private engine!: DropdownEngine;
 
-  /** Rendered `<li>` aligned 1:1 with `model`. */
-  private lis: HTMLLIElement[] = [];
+  // View state
+  private viewItems: Item[] = [];
+  private liByIndex = new Map<number, HTMLLIElement>();
+  private query = '';
+
   private disposers: Array<() => void> = [];
   private applyingChange = false;
   private destroyed = false;
@@ -61,6 +72,7 @@ export class Selectpicker {
     this.opts = resolveOptions(options);
     this.multipleFlag = isMultiple(element);
     this.model = normalizeSelect(element, this.opts);
+    this.viewItems = this.model;
     this.idPrefix = element.id ? `${element.id}-sp` : `sp-${(instanceCounter += 1)}`;
 
     this.mount();
@@ -96,6 +108,11 @@ export class Selectpicker {
     return this.engine.isOpen;
   }
 
+  /** Currently selected option items (excludes disabled when `hideDisabled`). */
+  get selectedItems(): OptionItem[] {
+    return getSelectedItems(this.model, this.opts.hideDisabled);
+  }
+
   /* ------------------------------------------------------------------ */
   /* Mounting                                                            */
   /* ------------------------------------------------------------------ */
@@ -118,6 +135,37 @@ export class Selectpicker {
     select.setAttribute('aria-hidden', 'true');
     this.wrapper.appendChild(select);
 
+    this.buildToggle();
+    this.buildMenu();
+    this.wrapper.append(this.toggleBtn, this.menu);
+
+    this.engine = new DropdownEngine({
+      wrapper: this.wrapper,
+      reference: this.toggleBtn,
+      floating: this.menu,
+      inner: this.inner,
+      options: this.opts,
+      callbacks: {
+        beforeOpen: () =>
+          !emit(this.element, EVENTS.show, undefined, { cancelable: true }).defaultPrevented,
+        onOpen: () => this.onBeforeOpen(),
+        onOpened: () => this.onOpened(),
+        beforeClose: () =>
+          !emit(this.element, EVENTS.hide, undefined, { cancelable: true }).defaultPrevented,
+        onClosed: () => this.onClosed(),
+      },
+    });
+
+    this.disposers.push(
+      on(this.toggleBtn, 'click', () => {
+        if (!this.toggleBtn.disabled) this.engine.toggle();
+      }),
+      on(this.list, 'click', (event) => this.onListClick(event)),
+    );
+  }
+
+  private buildToggle(): void {
+    const select = this.element;
     this.labelEl = el('span', { class: CLASS.label });
     this.toggleBtn = el('button', {
       class: [CLASS.toggle, this.opts.buttonClass || false],
@@ -134,47 +182,105 @@ export class Selectpicker {
       this.labelEl,
       el('span', { class: CLASS.caret, attrs: { 'aria-hidden': true } }),
     );
+  }
 
+  private buildMenu(): void {
     this.list = el('ul', {
       class: CLASS.list,
       attrs: { role: 'listbox', 'aria-multiselectable': this.multipleFlag ? 'true' : null },
     });
     this.inner = el('div', { class: CLASS.inner }, [this.list]);
+
     this.menu = el('div', {
       class: CLASS.menu,
       attrs: { id: `${this.idPrefix}-menu`, tabindex: '-1' },
     });
+
+    if (this.opts.header) this.menu.append(this.buildHeader(this.opts.header));
+    if (this.opts.liveSearch) this.menu.append(this.buildSearch());
+    if (this.opts.actionsBox && this.multipleFlag) this.menu.append(this.buildActions());
     this.menu.append(this.inner);
+    if (this.opts.doneButton && this.multipleFlag) this.menu.append(this.buildDone());
+
     this.menu.style.display = 'none';
+  }
 
-    this.wrapper.append(this.toggleBtn, this.menu);
+  private buildHeader(text: string): HTMLElement {
+    const close = el('button', {
+      class: CLASS.headerClose,
+      attrs: { type: 'button', 'aria-label': 'Close' },
+    });
+    this.disposers.push(on(close, 'click', () => this.hide()));
+    return el('div', { class: CLASS.header }, [el('span', { text }), close]);
+  }
 
-    this.engine = new DropdownEngine({
-      wrapper: this.wrapper,
-      reference: this.toggleBtn,
-      floating: this.menu,
-      inner: this.inner,
-      options: this.opts,
-      callbacks: {
-        beforeOpen: () =>
-          !emit(this.element, EVENTS.show, undefined, { cancelable: true }).defaultPrevented,
-        onOpened: () => {
-          this.menu.focus();
-          emit(this.element, EVENTS.shown);
-        },
-        beforeClose: () =>
-          !emit(this.element, EVENTS.hide, undefined, { cancelable: true }).defaultPrevented,
-        onClosed: () => emit(this.element, EVENTS.hidden),
+  private buildSearch(): HTMLElement {
+    this.searchInput = el('input', {
+      class: CLASS.searchInput,
+      attrs: {
+        type: 'search',
+        autocomplete: 'off',
+        autocapitalize: 'off',
+        spellcheck: false,
+        role: 'searchbox',
+        'aria-label': 'Search',
+        placeholder: this.opts.searchPlaceholder ?? null,
       },
     });
-
-    this.disposers.push(
-      on(this.toggleBtn, 'click', () => {
-        if (!this.toggleBtn.disabled) this.engine.toggle();
-      }),
-      on(this.list, 'click', (event) => this.onListClick(event)),
-    );
+    this.disposers.push(on(this.searchInput, 'input', () => this.onSearchInput()));
+    return el('div', { class: CLASS.search }, [this.searchInput]);
   }
+
+  private buildActions(): HTMLElement {
+    const selectAllBtn = el('button', {
+      class: [CLASS.action, CLASS.actionSelectAll],
+      attrs: { type: 'button' },
+      text: this.opts.selectAllText,
+    });
+    const deselectAllBtn = el('button', {
+      class: [CLASS.action, CLASS.actionDeselectAll],
+      attrs: { type: 'button' },
+      text: this.opts.deselectAllText,
+    });
+    this.disposers.push(
+      on(selectAllBtn, 'click', () => this.selectAllVisible()),
+      on(deselectAllBtn, 'click', () => this.deselectAll()),
+    );
+    return el('div', { class: CLASS.actions }, [selectAllBtn, deselectAllBtn]);
+  }
+
+  private buildDone(): HTMLElement {
+    const done = el('button', {
+      class: CLASS.doneButton,
+      attrs: { type: 'button' },
+      text: this.opts.doneButtonText,
+    });
+    this.disposers.push(on(done, 'click', () => this.hide()));
+    return el('div', { class: CLASS.done }, [done]);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Open / close lifecycle hooks                                        */
+  /* ------------------------------------------------------------------ */
+
+  private onBeforeOpen(): void {
+    // Fresh search on each open.
+    if (this.query) this.resetSearch();
+  }
+
+  private onOpened(): void {
+    if (this.searchInput) this.searchInput.focus();
+    else this.menu.focus();
+    emit(this.element, EVENTS.shown);
+  }
+
+  private onClosed(): void {
+    emit(this.element, EVENTS.hidden);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Interaction                                                         */
+  /* ------------------------------------------------------------------ */
 
   private onListClick(event: Event): void {
     const li = (event.target as Element).closest(`.${CLASS.item}`);
@@ -192,12 +298,26 @@ export class Selectpicker {
     }
   }
 
+  private onSearchInput(): void {
+    this.query = this.searchInput?.value ?? '';
+    this.viewItems = filterModel(this.model, this.query, this.opts);
+    this.renderList();
+    this.engine.update();
+  }
+
+  private resetSearch(): void {
+    this.query = '';
+    if (this.searchInput) this.searchInput.value = '';
+    this.viewItems = this.model;
+    this.renderList();
+  }
+
   private optionAt(index: number): OptionItem | undefined {
     return this.model.find((i): i is OptionItem => i.type === 'option' && i.index === index);
   }
 
   /* ------------------------------------------------------------------ */
-  /* Selection                                                           */
+  /* Selection API                                                       */
   /* ------------------------------------------------------------------ */
 
   val(): SelectionValue;
@@ -218,11 +338,34 @@ export class Selectpicker {
     return this;
   }
 
+  /** Select every option currently visible in the menu (respects an active search). */
+  private selectAllVisible(): this {
+    const visible = this.viewItems.filter(
+      (i): i is OptionItem => i.type === 'option' && !i.disabled,
+    );
+    this.applyChange(
+      () => {
+        let changed = false;
+        for (const item of visible) {
+          if (!item.selected) {
+            item.selected = true;
+            if (item.element) item.element.selected = true;
+            changed = true;
+          }
+        }
+        return changed;
+      },
+      null,
+      null,
+    );
+    return this;
+  }
+
   /* ------------------------------------------------------------------ */
   /* Rendering / lifecycle                                               */
   /* ------------------------------------------------------------------ */
 
-  /** Full re-render: rebuild the list and the label. */
+  /** Full re-render: rebuild the visible list and the label. */
   render(): this {
     this.renderList();
     this.renderLabelOnly();
@@ -234,6 +377,7 @@ export class Selectpicker {
   refresh(): this {
     this.multipleFlag = isMultiple(this.element);
     this.model = normalizeSelect(this.element, this.opts);
+    this.viewItems = this.query ? filterModel(this.model, this.query, this.opts) : this.model;
     this.wrapper.classList.toggle(CLASS.multiple, this.multipleFlag);
     this.render();
     this.engine.update();
@@ -257,14 +401,15 @@ export class Selectpicker {
   }
 
   setButtonClass(classNames: string, mode: 'replace' | 'add' | 'remove' = 'replace'): this {
-    const previous = this.opts.buttonClass;
+    const parts = classNames.split(/\s+/).filter(Boolean);
     if (mode === 'add') {
-      this.toggleBtn.classList.add(...classNames.split(/\s+/).filter(Boolean));
+      this.toggleBtn.classList.add(...parts);
     } else if (mode === 'remove') {
-      this.toggleBtn.classList.remove(...classNames.split(/\s+/).filter(Boolean));
+      this.toggleBtn.classList.remove(...parts);
     } else {
-      if (previous) this.toggleBtn.classList.remove(...previous.split(/\s+/).filter(Boolean));
-      this.toggleBtn.classList.add(...classNames.split(/\s+/).filter(Boolean));
+      const previous = this.opts.buttonClass.split(/\s+/).filter(Boolean);
+      if (previous.length) this.toggleBtn.classList.remove(...previous);
+      this.toggleBtn.classList.add(...parts);
       this.opts = { ...this.opts, buttonClass: classNames };
     }
     return this;
@@ -289,10 +434,31 @@ export class Selectpicker {
   /* Internals                                                           */
   /* ------------------------------------------------------------------ */
 
+  private buildItemElement(item: Item): HTMLLIElement {
+    switch (item.type) {
+      case 'option':
+        return renderOption(item, this.opts, this.idPrefix);
+      case 'optgroup-label':
+        return renderGroupLabel(item, this.opts);
+      case 'divider':
+        return renderDivider();
+    }
+  }
+
   private renderList(): void {
-    this.lis = buildItems(this.model, this.opts, this.idPrefix);
+    this.liByIndex.clear();
     empty(this.list);
-    for (const li of this.lis) this.list.appendChild(li);
+
+    if (this.query && !hasResults(this.viewItems)) {
+      this.list.appendChild(renderNoResults(this.query, this.opts));
+      return;
+    }
+
+    for (const item of this.viewItems) {
+      const li = this.buildItemElement(item);
+      if (item.type === 'option') this.liByIndex.set(item.index, li);
+      this.list.appendChild(li);
+    }
   }
 
   private renderLabelOnly(): void {
@@ -304,15 +470,14 @@ export class Selectpicker {
     this.toggleBtn.setAttribute('aria-label', label.text);
   }
 
-  /** Update only the selected/aria state of existing list items + the label. */
+  /** Update only the selected/aria state of rendered items + the label. */
   private refreshSelectionUI(): void {
-    this.model.forEach((item, i) => {
-      if (item.type !== 'option') return;
-      const li = this.lis[i];
-      if (!li) return;
+    for (const [index, li] of this.liByIndex) {
+      const item = this.optionAt(index);
+      if (!item) continue;
       li.classList.toggle(CLASS.itemSelected, item.selected);
       li.setAttribute('aria-selected', item.selected ? 'true' : 'false');
-    });
+    }
     this.renderLabelOnly();
   }
 
@@ -340,10 +505,5 @@ export class Selectpicker {
     this.applyingChange = true;
     this.element.dispatchEvent(new Event('change', { bubbles: true }));
     this.applyingChange = false;
-  }
-
-  /** Currently selected option items (excludes disabled when `hideDisabled`). */
-  get selectedItems(): OptionItem[] {
-    return getSelectedItems(this.model, this.opts.hideDisabled);
   }
 }
