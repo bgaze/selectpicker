@@ -5,6 +5,11 @@ live search, option groups, custom content and i18n. **Standalone** (works witho
 optional **Bootstrap 4 / 5** themes and a mobile **full-screen sheet** mode for touch ergonomics.
 Published to **npm** (`@bgaze/selectpicker`) and CDN, under the **MIT** license.
 
+> **This file is public.** It lives in a public repository and is published alongside the package. Keep it
+> self-contained: repo-relative paths and public URLs only — no absolute or machine-local paths, no personal
+> tooling, no internal process references. Anything a reader outside this repository cannot reach does not
+> belong here.
+
 ## Stack
 
 | Item        | Value                                                                        |
@@ -81,15 +86,21 @@ is needed (e.g. sheet dimensions, dark mode) — they are not the theming API.
 
 ## Commands
 
-Populated in the foundations phase (`package.json` scripts). Intended surface once tooling lands:
+`package.json` scripts:
 
-| Task       | Command             |
-|------------|---------------------|
-| Dev/build  | `npm run build`     |
-| Unit tests | `npm run test`      |
-| E2E tests  | `npm run test:e2e`  |
-| Lint       | `npm run lint`      |
-| Typecheck  | `npm run typecheck` |
+| Task          | Command                                                        |
+|---------------|----------------------------------------------------------------|
+| Dev server    | `npm run dev`                                                  |
+| Build         | `npm run build` (= `build:js` via Vite + `build:css` via Sass)  |
+| Preview build | `npm run preview`                                              |
+| Unit tests    | `npm run test` (`test:watch` while iterating)                   |
+| E2E tests     | `npm run test:e2e`                                             |
+| Lint          | `npm run lint` (`lint:fix` to apply)                            |
+| Format        | `npm run format` (`format:check` to check only)                  |
+| Typecheck     | `npm run typecheck` (src, test and node tsconfigs)              |
+
+The CI gate (`.github/workflows/ci.yml`) runs lint + typecheck + unit + e2e on pull requests, so a red gate
+locally is a red pipeline.
 
 ## Development phases
 
